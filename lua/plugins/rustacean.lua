@@ -11,14 +11,24 @@
 -- ============================================================================
 
 local diagnostics = vim.g.lazyvim_rust_diagnostics or "rust-analyzer"
+local roadmap_manifest = "/development/config/rust/Cargo.toml"
 
 -- The quantitative roadmap uses a single Cargo manifest for all its exercise files.
 local function quant_roadmap_root(filename)
-  local root = vim.fs.root(filename, ".git")
-  if root and vim.uv.fs_stat(root .. "/development/config/rust/Cargo.toml") then
-    return root
+  for root in vim.fs.parents(filename) do
+    if
+      vim.startswith(filename, root .. "/development/")
+      and vim.uv.fs_stat(root .. "/.git")
+      and vim.uv.fs_stat(root .. roadmap_manifest)
+    then
+      -- A standalone Cargo package under development still owns its files.
+      local cargo_root = vim.fs.root(filename, "Cargo.toml")
+      if not cargo_root or cargo_root .. "/Cargo.toml" == root .. roadmap_manifest then
+        return root
+      end
+      return nil
+    end
   end
-  return nil
 end
 
 local rustacean_opts = {
@@ -30,11 +40,18 @@ local rustacean_opts = {
 
     settings = function(root, default_settings)
       local settings = vim.deepcopy(default_settings or {})
-      if root and vim.uv.fs_stat(root .. "/development/config/rust/Cargo.toml") then
-        settings["rust-analyzer"] = settings["rust-analyzer"] or {}
-        settings["rust-analyzer"].linkedProjects = {
-          root .. "/development/config/rust/Cargo.toml",
-        }
+      if root and vim.uv.fs_stat(root .. roadmap_manifest) then
+        local ra = settings["rust-analyzer"] or {}
+        settings["rust-analyzer"] = ra
+        ra.linkedProjects = { root .. roadmap_manifest }
+
+        -- The generated crate includes exercises outside the Cargo package directory.
+        ra.vfs = ra.vfs or {}
+        ra.vfs.extraIncludes = ra.vfs.extraIncludes or {}
+        local development = root .. "/development"
+        if not vim.list_contains(ra.vfs.extraIncludes, development) then
+          table.insert(ra.vfs.extraIncludes, development)
+        end
       end
       return settings
     end,

@@ -6,9 +6,12 @@ are **not individual Cargo packages**. Their source files live under
 `development/config/rust/Cargo.toml` defines the shared crate. Its
 `src/lib.rs` incorporates the exercise files with `include!()`.
 
-`lua/plugins/rustacean.lua` detects that layout at the Git worktree root
-and configures Rust Analyzer with `linkedProjects`. Other Rust projects
-continue using rustaceanvim's ordinary root discovery.
+`lua/plugins/rustacean.lua` looks for the Git root with the shared manifest,
+ignoring nested Git markers without that manifest. It configures Rust
+Analyzer through `linkedProjects` and adds `development/` to
+`vfs.extraIncludes` so it can index the exercise files outside the Cargo
+package directory. Exercises with their own Cargo manifest and other Rust
+projects continue using rustaceanvim's ordinary root discovery.
 
 The global `vim.g.rustaceanvim` configuration must be initialized in
 lazy.nvim's `init` callback, **before** its Rust filetype plugin starts.
@@ -72,6 +75,15 @@ nightly or delete the shared Cargo cache just to silence a `-Z` error.
    Rust implementation/test files. These root-dir shortcuts do not call
    `:cd` or alter Neovim's working directory. Outside Git they fall back
    to normal LazyVim project-root detection.
+8. In the Euclidean algorithm's `main_test.rs`, type `gc` at a call site.
+   Blink should show `gcd` from the LSP, and go-to-definition on the
+   completed name should open the exercise's `main.rs`.
+
+Run the headless workspace regression test from the Grimory repository:
+
+```sh
+nvim --headless -u NONE -i NONE -n -l tests/rust-workspace.lua
+```
 
 ## Tests and coverage: known limitations
 
